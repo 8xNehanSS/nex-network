@@ -203,6 +203,9 @@ func (s *Stats) Add(p Packet, dir Direction) {
 		h := s.host(p.Dst, p.TS)
 		h.Recv += n
 		h.PktsRecv++
+		if p.NewFlow {
+			h.Flows++ // a host takes part in a connection whichever side opens it
+		}
 	}
 	if p.Domain != "" {
 		d := s.domain(p.Domain, p.TS)
