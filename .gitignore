@@ -1,0 +1,24 @@
+# Build output
+/build/bin/
+*.exe
+*.exe~
+*.test
+*.out
+
+# Captures and exports produced while using the app
+/exports/
+*.pcap
+*.pcapng
+!/testdata/*.pcap
+!/testdata/*.pcapng
+
+# Editors / OS
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+.DS_Store
+
+# Local tooling
+/.venv/
+*.log
