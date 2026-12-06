@@ -137,7 +137,9 @@ type sweepKey struct {
 	kind string
 }
 
-type sweepDetector struct{ m map[sweepKey]map[netip.Addr]time.Time }
+type sweepDetector struct {
+	m map[sweepKey]map[netip.Addr]time.Time
+}
 
 func (d *sweepDetector) reset() { d.m = nil }
 
@@ -208,7 +210,7 @@ func (d *sweepDetector) tick(e *Engine, now time.Time) {
 
 type flagDetector struct{}
 
-func (d *flagDetector) reset() {}
+func (d *flagDetector) reset()                  {}
 func (d *flagDetector) tick(*Engine, time.Time) {}
 
 func (d *flagDetector) onPacket(e *Engine, p *decode.Packet, f *flow.Flow, fromClient, isNew bool) {
@@ -655,7 +657,9 @@ func (d *dnsDetector) tick(e *Engine, now time.Time) {
 
 // ---- NXDOMAIN bursts (DGA) ----
 
-type dgaDetector struct{ m map[netip.Addr]map[string]time.Time }
+type dgaDetector struct {
+	m map[netip.Addr]map[string]time.Time
+}
 
 func (d *dgaDetector) reset() { d.m = nil }
 
@@ -870,8 +874,9 @@ func (d *exfilDetector) tick(e *Engine, now time.Time) {
 // ---- ARP spoofing ----
 
 type arpEntry struct {
-	mac [6]byte
-	ts  time.Time
+	mac  [6]byte
+	orig [6]byte // first MAC seen for the IP; the legitimate owner re-asserting is not an alert
+	ts   time.Time
 }
 
 type arpDetector struct {
@@ -897,7 +902,8 @@ func (d *arpDetector) onPacket(e *Engine, p *decode.Packet, f *flow.Flow, fromCl
 	}
 	ips[a.SenderIP] = p.TS
 	newMAC := decode.MACString(a.SenderMAC)
-	if old, ok := d.ipmac[a.SenderIP]; ok && old.mac != a.SenderMAC && p.TS.Sub(old.ts) < 30*time.Minute {
+	old, known := d.ipmac[a.SenderIP]
+	if known && old.mac != a.SenderMAC && a.SenderMAC != old.orig && p.TS.Sub(old.ts) < 30*time.Minute {
 		var others []string
 		for ip := range ips {
 			if ip != a.SenderIP {
@@ -916,7 +922,11 @@ func (d *arpDetector) onPacket(e *Engine, p *decode.Packet, f *flow.Flow, fromCl
 			fmt.Sprintf("ARP spoofing: %s claimed by %s", a.SenderIP, newMAC), desc,
 			fmt.Sprintf("%s: %s → %s", a.SenderIP, decode.MACString(old.mac), newMAC), p.TS, 0)
 	}
-	d.ipmac[a.SenderIP] = arpEntry{a.SenderMAC, p.TS}
+	orig := a.SenderMAC
+	if known {
+		orig = old.orig
+	}
+	d.ipmac[a.SenderIP] = arpEntry{mac: a.SenderMAC, orig: orig, ts: p.TS}
 	if a.Op == 2 && len(ips) >= 4 && e.allow("am|"+newMAC, p.TS, time.Minute) {
 		var all []string
 		for ip := range ips {

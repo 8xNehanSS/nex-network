@@ -53,20 +53,20 @@ type Flow struct {
 	BytesC2S, BytesS2C uint64
 	PayC2S, PayS2C     uint64
 
-	ISNClient, ISNServer   uint32
-	haveISNC, haveISNS     bool
-	SawSYN, SawSYNACK      bool
-	HandshakeDone          bool
-	finClient, finServer   bool
-	SynRetries             int
-	appConfident           bool
-	TLSVersion, JA3, ALPN  string
-	CredUser               string
-	Process                string
-	PID                    uint32
-	Tags                   []string
-	TLSBuf                 []byte // ClientHello reassembly buffer
-	LastClientPayloadAt    time.Time
+	ISNClient, ISNServer  uint32
+	haveISNC, haveISNS    bool
+	SawSYN, SawSYNACK     bool
+	HandshakeDone         bool
+	finClient, finServer  bool
+	SynRetries            int
+	appConfident          bool
+	TLSVersion, JA3, ALPN string
+	CredUser              string
+	Process               string
+	PID                   uint32
+	Tags                  []string
+	TLSBuf                []byte // ClientHello reassembly buffer
+	LastClientPayloadAt   time.Time
 }
 
 // TotalBytes returns bytes in both directions.
