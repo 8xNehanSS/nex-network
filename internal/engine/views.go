@@ -43,6 +43,7 @@ type HostItem struct {
 
 // Dashboard is the live overview.
 type Dashboard struct {
+	Epoch        uint64         `json:"epoch"`
 	Running      bool           `json:"running"`
 	Finished     bool           `json:"finished"`
 	Live         bool           `json:"live"`
@@ -86,7 +87,7 @@ func (e *Engine) Dashboard(window int) Dashboard {
 	defer e.mu.RUnlock()
 	now := e.nowLocked()
 	d := Dashboard{
-		Running: e.running, Finished: e.finished, Live: e.live, Source: e.srcName, SourceKind: e.srcKind,
+		Epoch: e.epoch, Running: e.running, Finished: e.finished, Live: e.live, Source: e.srcName, SourceKind: e.srcKind,
 		Error: e.lastErr, Now: now.UnixMilli(), Packets: e.st.Packets, Bytes: e.st.Bytes,
 		Dropped: e.dropped.Load(), Malformed: e.st.Malformed,
 		BytesIn: e.st.BytesIn, BytesOut: e.st.BytesOut, BytesLocal: e.st.Local,
@@ -206,6 +207,7 @@ func (e *Engine) scope(a netip.Addr) string {
 
 // PacketPage is a batch of packet-list rows.
 type PacketPage struct {
+	Epoch  uint64  `json:"epoch"`
 	Rows   [][]any `json:"rows"` // [seq, time, src, dst, proto, len, info, class]
 	Next   uint64  `json:"next"`
 	Oldest uint64  `json:"oldest"`
@@ -242,7 +244,7 @@ func (e *Engine) Packets(after uint64, expr string, limit int) PacketPage {
 	}
 	e.mu.Lock() // filter cache is mutated
 	defer e.mu.Unlock()
-	pg := PacketPage{Next: e.nextSeq, Oldest: e.oldestLocked(), Total: e.nextSeq, Rows: [][]any{}}
+	pg := PacketPage{Epoch: e.epoch, Next: e.nextSeq, Oldest: e.oldestLocked(), Total: e.nextSeq, Rows: [][]any{}}
 	f, err := e.compiled(expr)
 	if err != nil {
 		pg.Error = err.Error()

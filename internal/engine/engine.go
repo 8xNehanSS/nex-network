@@ -49,6 +49,7 @@ type Engine struct {
 	mu        sync.RWMutex
 	ring      []rec
 	nextSeq   uint64
+	epoch     uint64 // bumped whenever collected data is reset
 	firstTS   time.Time
 	lastTS    time.Time
 	lastTick  time.Time
@@ -118,6 +119,7 @@ func (e *Engine) Prepare(live bool, lt decode.LinkType, local []netip.Addr, name
 }
 
 func (e *Engine) resetLocked() {
+	e.epoch++
 	for i := range e.ring {
 		e.ring[i] = rec{}
 	}
