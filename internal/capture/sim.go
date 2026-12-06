@@ -113,8 +113,9 @@ func (s *Sim) LinkType() decode.LinkType { return decode.LinkEthernet }
 // Live is true: timestamps follow the wall clock in Run.
 func (s *Sim) Live() bool { return true }
 
-// LocalAddrs returns the simulated workstation's address.
-func (s *Sim) LocalAddrs() []netip.Addr { return []netip.Addr{s.me.IP} }
+// LocalAddrs is nil: the simulator models a network tap that sees every LAN
+// host, so direction is judged by internal vs external addresses.
+func (s *Sim) LocalAddrs() []netip.Addr { return nil }
 
 // Run generates traffic in real time until ctx is cancelled.
 func (s *Sim) Run(ctx context.Context, emit func(Frame)) error {

@@ -66,6 +66,7 @@ type Flow struct {
 	PID                   uint32
 	Tags                  []string
 	TLSBuf                []byte // ClientHello reassembly buffer
+	TLSNeed               int    // bytes needed to complete the buffered record
 	LastClientPayloadAt   time.Time
 }
 
