@@ -101,6 +101,9 @@ type Packet struct {
 	Transport string // TCP, UDP, ICMP, ICMPv6, ARP, IGMP, ...
 	App       string // application protocol detected in this packet
 	Info      string
+	// InfoIsSummary is true when Info is the generic TCP/UDP summary (no
+	// application dissector replaced it), so it may be rewritten later.
+	InfoIsSummary bool
 
 	DNS    *DNSMsg
 	TLS    *TLSInfo

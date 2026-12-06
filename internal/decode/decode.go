@@ -62,8 +62,10 @@ func Decode(data []byte, lt LinkType, ts time.Time, wireLen int) *Packet {
 		p.Transport = "Unknown"
 		p.Info = "Unsupported link type " + lt.String()
 	}
-	if p.Transport == "TCP" || p.Transport == "UDP" {
+	if (p.Transport == "TCP" || p.Transport == "UDP") && !p.Malformed {
+		before := p.Info
 		identifyApp(p)
+		p.InfoIsSummary = p.Info == before
 	}
 	return p
 }
