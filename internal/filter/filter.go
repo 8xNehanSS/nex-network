@@ -334,7 +334,7 @@ func (p *parser) parseTerm(w string) (node, error) {
 		if err != nil {
 			return nil, err
 		}
-		return negate(op, nameMatch(strings.ToLower(v)))
+		return negate(op, fieldNameMatch(lw, strings.ToLower(v)))
 	case "malformed":
 		return func(s *Subject) bool { return s.P.Malformed }, nil
 	case "cred", "credentials":
@@ -458,6 +458,30 @@ func nameMatch(v string) node {
 		}
 		return s.P.HTTP != nil && strings.Contains(strings.ToLower(s.P.HTTP.Host), v)
 	}
+}
+
+// fieldNameMatch restricts protocol-specific name fields to their protocol;
+// "domain"/"name" match any name associated with the packet or its flow.
+func fieldNameMatch(field, v string) node {
+	switch field {
+	case "tls.sni":
+		return func(s *Subject) bool { return s.P.TLS != nil && strings.Contains(strings.ToLower(s.P.TLS.SNI), v) }
+	case "http.host":
+		return func(s *Subject) bool { return s.P.HTTP != nil && strings.Contains(strings.ToLower(s.P.HTTP.Host), v) }
+	case "dns.qry.name":
+		return func(s *Subject) bool {
+			if s.P.DNS == nil {
+				return false
+			}
+			for _, q := range s.P.DNS.Questions {
+				if strings.Contains(strings.ToLower(q.Name), v) {
+					return true
+				}
+			}
+			return false
+		}
+	}
+	return nameMatch(v)
 }
 
 func portMatch(op, v string, src, dst bool) (node, error) {

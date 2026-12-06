@@ -44,6 +44,10 @@ func TestFilters(t *testing.T) {
 		{"tls", hello, "", true},
 		{"https", hello, "", true},
 		{"tls.sni == github", hello, "", true},
+		{"tls.sni == github", syn, "github.com", false}, // SNI field only exists in the ClientHello
+		{"domain github", syn, "github.com", true},      // domain also matches the flow's host name
+		{"dns.qry.name == example", query, "", true},
+		{"dns.qry.name == example", hello, "example.org", false},
 		{"\"Client Hello\"", hello, "", true},
 		{"github.com", syn, "github.com", true},
 		{"dns", query, "", true},
