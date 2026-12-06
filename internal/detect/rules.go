@@ -967,19 +967,25 @@ func (d *blockDetector) onPacket(e *Engine, p *decode.Packet, f *flow.Flow, from
 	if isNew && f != nil {
 		for _, a := range []netip.Addr{f.Server.Addr(), f.Client.Addr()} {
 			if bl.MatchAddr(a) {
-				e.raise("blocklist", High, f.Client.Addr().String(), f.Server.String(),
+				other := f.Client.Addr()
+				if other == a {
+					other = f.Server.Addr()
+				}
+				e.raise("blocklist", High, other.String(), a.String(),
 					fmt.Sprintf("Traffic with blocklisted address %s", a),
-					fmt.Sprintf("A %s flow between %s and %s involves %s, which is on your blocklist.", f.Transport, f.Client, f.Server, a),
-					"", p.TS, f.ID)
+					fmt.Sprintf("%s exchanged traffic with %s, which is on your blocklist.", other, a),
+					fmt.Sprintf("%s %s to %s", f.Transport, f.Client, f.Server), p.TS, f.ID)
 			}
 		}
 	}
 	check := func(name, how string) {
 		if m, ok := bl.MatchDomain(name); ok {
-			e.raise("blocklist", High, p.Src.String(), name,
-				fmt.Sprintf("Blocklisted domain %s (%s)", name, how),
-				fmt.Sprintf("%s contacted %s (%s), which matches blocklist entry %q.", p.Src, name, how, m),
-				"", p.TS, flowID(f))
+			// Keyed on the blocklist entry: a tunnel through one listed
+			// domain uses endless subdomains but is one finding.
+			e.raise("blocklist", High, p.Src.String(), m,
+				fmt.Sprintf("Contact with blocklisted domain %s", m),
+				fmt.Sprintf("%s looked up or connected to names under %s, which is on your blocklist.", p.Src, m),
+				fmt.Sprintf("%s %s", how, name), p.TS, flowID(f))
 		}
 	}
 	if p.DNS != nil && !p.DNS.Response {
@@ -1076,9 +1082,11 @@ func (d *inboundDetector) onPacket(e *Engine, p *decode.Packet, f *flow.Flow, fr
 	if svc == "" {
 		svc = "unknown service"
 	}
+	// One alert per exposed service: keyed on the local end so a flood of
+	// spoofed sources adds evidence lines instead of thousands of alerts.
 	local := netip.AddrPortFrom(p.Src, p.SrcPort).String()
-	e.raise("inbound-exposed", sev, p.Dst.String(), local,
+	e.raise("inbound-exposed", sev, "internet", local,
 		fmt.Sprintf("Inbound connection from internet to %s (%s)", local, svc),
-		fmt.Sprintf("%s accepted a TCP connection on port %d (%s) from internet host %s, so this service is reachable from outside.", p.Src, p.SrcPort, svc, p.Dst),
-		"", p.TS, flowID(f))
+		fmt.Sprintf("%s accepted TCP connections on port %d (%s) from internet hosts, so this service is reachable from outside.", p.Src, p.SrcPort, svc),
+		"answered "+p.Dst.String(), p.TS, flowID(f))
 }

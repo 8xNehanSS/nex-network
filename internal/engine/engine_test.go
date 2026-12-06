@@ -53,6 +53,12 @@ func TestAttackScenariosTriggerRules(t *testing.T) {
 			t.Errorf("rule %s did not fire", r)
 		}
 	}
+	// Floods from spoofed sources must aggregate, not bury the analyst.
+	for r, n := range got {
+		if n > 25 {
+			t.Errorf("rule %s raised %d separate alerts in one attack cycle", r, n)
+		}
+	}
 	if t.Failed() {
 		var names []string
 		for k, v := range got {
