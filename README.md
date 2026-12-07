@@ -43,7 +43,7 @@ Pick a source from the button at the top right:
 | Source | What you get |
 |---|---|
 | Npcap interface | Full frames on that adapter, optionally promiscuous, with an optional BPF capture filter such as `not port 3389` |
-| Raw socket interface | IPv4 traffic to and from this computer. Needs Administrator; the banner offers to restart elevated |
+| Raw socket interface | IPv4 traffic to and from this computer. Needs Administrator; the banner and the source picker offer to restart elevated, and the restarted window starts capturing straight away |
 | Capture file | Replays a `.pcap` or `.pcapng` file, as fast as possible or at its original pace |
 | Demo network | A simulated home network with everyday traffic and a rotating set of attacks, useful for trying the detections |
 
@@ -56,6 +56,15 @@ The five views:
 - **Rules**: switch rules on or off, tune thresholds, edit the blocklist, and turn on Windows notifications for high and critical alerts.
 
 Keyboard: `Ctrl+1` to `Ctrl+5` switch views. `Ctrl+F` focuses the filter or search box. Arrow keys move through the packet and connection lists.
+
+### When live capture shows little or nothing
+
+*Capture live traffic* picks the interface this computer uses to reach the internet, marked **Internet connection** in the source picker. Virtual adapters such as Mobile Hotspot (often named *Local Area Connection\* N*) carry nothing unless something is connected to them.
+
+The overview tells you when a live capture looks wrong:
+
+- **No packets yet**: nothing has arrived on the chosen interface for 5 seconds. Choose another interface.
+- **Only outgoing traffic is visible**: Windows Firewall filters incoming packets before a raw socket receives them. Install Npcap to see both directions, or allow NexNetwork through Windows Firewall (Windows Security, Firewall & network protection, Allow an app through firewall).
 
 ### Display filters
 
@@ -113,6 +122,7 @@ ARP spoofing needs Ethernet headers, so it works with Npcap and capture files bu
 - Rule settings, the blocklist and the notification choice are saved in `%APPDATA%\NexNetwork\settings.json`.
 - Exports are offered in `Documents\NexNetwork` by default.
 - Turning on notifications registers NexNetwork with Windows notifications for the current user. Nothing is registered until you turn the switch on.
+- When running as administrator, the window keeps its browser data in `%APPDATA%\NexNetwork\WebView2-admin`, apart from the standard-user window's, because WebView2 cannot share one folder between the two.
 
 ## Development
 
@@ -132,6 +142,12 @@ Run the tests:
 
 ```powershell
 go test ./...
+```
+
+`TestRawSocketCapture` captures live on the internet interface. It is skipped unless the tests run from an elevated prompt:
+
+```powershell
+go test -run TestRawSocketCapture -v ./internal/capture
 ```
 
 The tests replay the demo network in virtual time and check that one attack cycle triggers every rule, that six minutes of normal traffic raise nothing of medium severity or above, and that no rule floods the alert list. They also cover the decoders (including corrupted frames), display filters, pcap and pcapng round trips, process attribution, the bound API and the browser-mode guards.
