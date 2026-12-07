@@ -68,7 +68,17 @@ button { cursor: pointer; }
 
 /* ---------- shell ---------- */
 
-#app { display: grid; grid-template-rows: auto auto 1fr auto; height: 100vh; }
+/* Named rows: the banner is hidden for administrators and once dismissed,
+   and a hidden item must not shift the views into its row. */
+#app {
+  display: grid; height: 100vh;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-areas: "top" "banner" "views" "status";
+}
+#app > .topbar { grid-area: top; }
+#app > #banner { grid-area: banner; }
+#app > #views { grid-area: views; }
+#app > .statusbar { grid-area: status; }
 
 .topbar {
   display: flex; align-items: center; gap: 24px;
