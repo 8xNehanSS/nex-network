@@ -5,8 +5,11 @@
 *.test
 *.out
 
-# Frontend dependencies
+# Frontend dependencies and build output. go:embed needs a tracked file in
+# frontend/dist, so the placeholder stays.
 /frontend/node_modules/
+/frontend/dist/*
+!/frontend/dist/.gitkeep
 
 # Captures and exports produced while using the app
 /exports/
