@@ -163,6 +163,11 @@ async function init() {
     try { await api.RestartElevated(); } catch (e) { errorToast(e); }
   });
 
+  // Clicking a desktop notification opens its alert.
+  if (window.runtime && window.runtime.EventsOn) {
+    window.runtime.EventsOn("open-alert", (id) => goto("alerts", { alert: Number(id) }));
+  }
+
   loop(refresh, 1000, () => true);
   loop(packets.poll, 500, () => state.view === "packets");
   loop(conns.poll, 2000, () => state.view === "connections");

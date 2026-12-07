@@ -422,6 +422,9 @@ textarea.input { height: auto; padding: 8px 10px; resize: vertical; line-height:
 .thr .input { width: 92px; height: 26px; text-align: right; font-variant-numeric: tabular-nums; }
 .thr .unit { color: var(--ink-2); font-size: 12px; }
 .thr.changed .input { border-color: var(--accent); }
+.side-col { display: grid; gap: 12px; align-content: start; min-width: 0; }
+.notify-row { display: flex; align-items: center; gap: 10px; font-weight: 600; cursor: pointer; }
+.notify-panel .help { margin: 8px 0 0 40px; }
 .blocklist textarea { width: 100%; min-height: 280px; font-family: var(--font-mono); font-size: 12.5px; }
 .help { color: var(--ink-2); font-size: 12.5px; margin: 0 0 10px; }
 .invalid-lines { margin: 8px 0 0; color: var(--ink); font-size: 12.5px; }

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -28,13 +29,18 @@ type App struct {
 	ctx context.Context
 	eng *engine.Engine
 
-	// dialogs is nil in web mode, where native file dialogs are unavailable.
-	dialogs Dialogs
-	quit    func()
+	// dialogs and notifier are nil in web mode, where native file dialogs
+	// and operating-system notifications are unavailable.
+	dialogs  Dialogs
+	notifier Notifier
+	quit     func()
+	alertCh  chan detect.Alert
 
-	mu        sync.Mutex
-	cfgDir    string
-	exportDir string
+	mu          sync.Mutex
+	cfgDir      string
+	exportDir   string
+	notifyOn    bool // the user's choice, persisted
+	notifyReady bool // registered with the notification system
 }
 
 // Dialogs abstracts native file dialogs so the app also runs headless.
@@ -51,7 +57,8 @@ type FileFilter struct {
 
 // NewApp creates the application state.
 func NewApp() *App {
-	a := &App{eng: engine.New(engine.Config{})}
+	a := &App{eng: engine.New(engine.Config{}), alertCh: make(chan detect.Alert, 64)}
+	a.eng.SetAlertHook(a.queueAlert)
 	if dir, err := os.UserConfigDir(); err == nil {
 		a.cfgDir = filepath.Join(dir, "NexNetwork")
 	}
@@ -62,7 +69,20 @@ func NewApp() *App {
 	return a
 }
 
-func (a *App) startup(ctx context.Context) { a.ctx = ctx }
+func (a *App) startup(ctx context.Context) {
+	a.ctx = ctx
+	go a.notifyLoop(ctx)
+	a.mu.Lock()
+	want := a.notifyOn && a.notifier != nil
+	a.mu.Unlock()
+	if want {
+		go func() {
+			if err := a.initNotifier(); err != nil {
+				log.Printf("notifications: %v", err)
+			}
+		}()
+	}
+}
 
 func (a *App) shutdown(context.Context) { a.eng.Stop() }
 
@@ -233,6 +253,7 @@ func (a *App) SaveRules(cfg detect.Config, blocklist string) (SaveResult, error)
 type settings struct {
 	Detect    detect.Config `json:"detect"`
 	Blocklist string        `json:"blocklist"`
+	Notify    bool          `json:"notify"`
 }
 
 func (a *App) settingsPath() string {
@@ -257,6 +278,9 @@ func (a *App) loadSettings() {
 	}
 	a.eng.SetDetectConfig(s.Detect)
 	a.eng.SetBlocklist(s.Blocklist)
+	a.mu.Lock()
+	a.notifyOn = s.Notify
+	a.mu.Unlock()
 }
 
 func (a *App) saveSettings() error {
@@ -269,7 +293,7 @@ func (a *App) saveSettings() error {
 	if err := os.MkdirAll(a.cfgDir, 0o755); err != nil {
 		return err
 	}
-	b, err := json.MarshalIndent(settings{Detect: a.eng.DetectConfig(), Blocklist: a.eng.Blocklist()}, "", "  ")
+	b, err := json.MarshalIndent(settings{Detect: a.eng.DetectConfig(), Blocklist: a.eng.Blocklist(), Notify: a.notifyOn}, "", "  ")
 	if err != nil {
 		return err
 	}

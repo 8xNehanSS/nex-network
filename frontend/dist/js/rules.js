@@ -9,6 +9,17 @@ let draft = null;      // {values, disabled, blocklist}
 const clone = (c) => ({ values: { ...c.values }, disabled: { ...(c.disabled || {}) } });
 
 export function initRules() {
+  const sw = $("#notify-on");
+  sw.addEventListener("change", async () => {
+    try {
+      const st = await api.SetNotifications(sw.checked);
+      sw.checked = st.enabled;
+      toast(st.enabled ? "Notifications on for high and critical alerts" : "Notifications off");
+    } catch (e) {
+      sw.checked = !sw.checked;
+      errorToast(e);
+    }
+  });
   $("#bl-text").addEventListener("input", (e) => { draft.blocklist = e.target.value; dirty(); });
   $("#rules-save").addEventListener("click", save);
   $("#rules-revert").addEventListener("click", () => { reset(); render(); });
@@ -21,7 +32,14 @@ export function initRules() {
 }
 
 export async function load() {
-  state = await api.GetRules();
+  const [rs, notify] = await Promise.all([api.GetRules(), api.GetNotifications()]);
+  state = rs;
+  const sw = $("#notify-on");
+  sw.checked = notify.enabled;
+  sw.disabled = !notify.available;
+  $("#notify-help").textContent = notify.available
+    ? "Shows a Windows notification when a high or critical alert is raised, at most one every 10 seconds. Click it to open the alert."
+    : "Available in the desktop app.";
   reset();
   render();
 }

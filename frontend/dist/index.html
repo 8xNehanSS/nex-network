@@ -194,6 +194,14 @@
           <div class="panel-head"><h2>Detection rules</h2><span class="sub">Turn rules on or off and tune when they fire</span></div>
           <div class="panel-body" id="rules-list"></div>
         </section>
+        <div class="side-col">
+        <section class="panel notify-panel">
+          <div class="panel-head"><h2>Notifications</h2></div>
+          <div class="panel-body">
+            <label class="notify-row"><span class="switch"><input type="checkbox" id="notify-on"><span></span></span>Notify me about high and critical alerts</label>
+            <p class="help" id="notify-help">Shows a Windows notification when a high or critical alert is raised, at most one every 10 seconds. Click it to open the alert.</p>
+          </div>
+        </section>
         <section class="panel blocklist">
           <div class="panel-head"><h2>Blocklist</h2><span class="sub" id="bl-count"></span></div>
           <div class="panel-body">
@@ -202,6 +210,7 @@
             <div id="bl-invalid" class="invalid-lines" hidden></div>
           </div>
         </section>
+        </div>
       </div>
       <div class="savebar">
         <span class="info" id="rules-status">Changes apply to new traffic as soon as you save.</span>

@@ -42,6 +42,7 @@ func main() {
 	}
 
 	app.dialogs = wailsDialogs{app}
+	app.notifier = wailsNotifier{app}
 	setDPIAware()
 	err = wails.Run(&options.App{
 		Title:            "NexNetwork",
@@ -103,4 +104,29 @@ func (d wailsDialogs) Save(title, name string, filters []FileFilter) (string, er
 		opts.DefaultDirectory = d.a.exportDir
 	}
 	return wruntime.SaveFileDialog(d.a.ctx, opts)
+}
+
+// wailsNotifier shows Windows toast notifications. Clicking one brings the
+// window forward and opens the alert.
+type wailsNotifier struct{ a *App }
+
+func (n wailsNotifier) Init() error {
+	if err := wruntime.InitializeNotifications(n.a.ctx); err != nil {
+		return err
+	}
+	wruntime.OnNotificationResponse(n.a.ctx, func(r wruntime.NotificationResult) {
+		if r.Error != nil {
+			return
+		}
+		wruntime.WindowUnminimise(n.a.ctx)
+		wruntime.WindowShow(n.a.ctx)
+		wruntime.EventsEmit(n.a.ctx, "open-alert", r.Response.UserInfo["alert"])
+	})
+	return nil
+}
+
+func (n wailsNotifier) Send(id, title, body string, alertID uint64) error {
+	return wruntime.SendNotification(n.a.ctx, wruntime.NotificationOptions{
+		ID: id, Title: title, Body: body, Data: map[string]interface{}{"alert": alertID},
+	})
 }
