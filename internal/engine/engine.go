@@ -76,6 +76,10 @@ type Engine struct {
 		err  error
 	}
 
+	// Packets sent from, and unicast to, this computer's own addresses;
+	// multicast and broadcast from other devices count in neither.
+	fromHost, toHost uint64
+
 	received atomic.Uint64
 	dropped  atomic.Uint64
 	runID    atomic.Uint64
@@ -131,6 +135,7 @@ func (e *Engine) resetLocked() {
 	e.dns = map[netip.Addr]dnsName{}
 	e.local = map[netip.Addr]bool{}
 	e.finished = false
+	e.fromHost, e.toHost = 0, 0
 	e.lastErr = ""
 	e.received.Store(0)
 	e.dropped.Store(0)
@@ -354,6 +359,13 @@ func (e *Engine) ingestLocked(f capture.Frame) {
 		}
 	}
 	e.st.Add(sp, e.direction(p))
+	if p.Src.IsValid() && p.Dst.IsValid() {
+		if e.local[p.Src.Unmap()] {
+			e.fromHost++
+		} else if e.local[p.Dst.Unmap()] {
+			e.toHost++
+		}
+	}
 	e.det.Process(p, fl, fromClient, isNew)
 	e.ring[(p.Seq-1)%uint64(len(e.ring))] = rec{p: p, host: host, flowID: flowID}
 

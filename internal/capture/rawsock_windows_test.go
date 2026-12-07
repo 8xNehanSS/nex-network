@@ -34,7 +34,7 @@ func TestRawSocketCapture(t *testing.T) {
 		t.Fatalf("open raw socket on %s: %v", ip, err)
 	}
 	probe := netip.MustParseAddr("192.0.2.1") // documentation address: nothing answers
-	var frames, out, probes, in atomic.Int64
+	var frames, out, probes, in, other atomic.Int64
 
 	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
 	defer cancel()
@@ -55,6 +55,8 @@ func TestRawSocketCapture(t *testing.T) {
 				out.Add(1)
 			case d == ip:
 				in.Add(1)
+			default: // multicast or broadcast from other devices
+				other.Add(1)
 			}
 		})
 	}()
@@ -77,8 +79,8 @@ func TestRawSocketCapture(t *testing.T) {
 		t.Fatalf("capture stopped with an error: %v", err)
 	}
 
-	t.Logf("interface %s (%s): %d frames, %d outbound (%d test probes), %d inbound",
-		src.Name(), ip, frames.Load(), out.Load(), probes.Load(), in.Load())
+	t.Logf("interface %s (%s): %d frames, %d outbound (%d test probes), %d inbound, %d multicast or broadcast",
+		src.Name(), ip, frames.Load(), out.Load(), probes.Load(), in.Load(), other.Load())
 	if probes.Load() == 0 {
 		t.Fatalf("none of the 5 test packets to %s were captured: the raw socket is not seeing this interface's traffic", probe)
 	}

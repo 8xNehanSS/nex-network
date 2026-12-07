@@ -74,6 +74,9 @@ func TestHintOutboundOnly(t *testing.T) {
 
 	e := liveEngine("raw", host)
 	sendUDP(e, host, remote, 40, 200)
+	// The firewall lets multicast from other devices through (SSDP, mDNS);
+	// it is not a reply and must not hide the hint, however large.
+	sendUDP(e, netip.MustParseAddr("192.168.1.50"), netip.MustParseAddr("239.255.255.250"), 30, 1000)
 	runningFor(e, 6*time.Second)
 	if h := e.Dashboard(60).Hint; h != "" {
 		t.Fatalf("hint after 6s = %q, want none yet", h)

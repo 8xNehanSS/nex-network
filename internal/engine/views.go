@@ -199,10 +199,11 @@ func (e *Engine) hintLocked() string {
 		if age >= hintNoPacketsAfter {
 			return HintNoPackets
 		}
-	case e.srcKind == "raw" && age >= hintOutboundAfter && e.st.Packets >= 20 &&
-		e.st.BytesOut > 0 && e.st.BytesIn*20 < e.st.BytesOut:
-		// Normal use receives at least as much as it sends; under 5% of
-		// the outbound volume means replies are being filtered.
+	case e.srcKind == "raw" && age >= hintOutboundAfter && e.fromHost >= 20 && e.toHost*20 < e.fromHost:
+		// Replies roughly match what is sent (TCP acknowledges data), so
+		// fewer than 1 packet in 20 coming back means they are filtered.
+		// Multicast and broadcast from other devices still get through
+		// and are ignored here.
 		return HintOutboundOnly
 	}
 	return ""
