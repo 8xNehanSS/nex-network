@@ -76,6 +76,9 @@ type Dashboard struct {
 	Sizes        []Item         `json:"sizes"`
 	TCPStates    []Item         `json:"tcpStates"`
 	RecentAlerts []detect.Alert `json:"recentAlerts"`
+	// Hint explains a live capture that shows less than expected: one of
+	// the Hint constants, or "" when nothing looks wrong.
+	Hint string `json:"hint"`
 }
 
 // Dashboard builds the overview snapshot. window is the timeline length in seconds.
@@ -164,7 +167,45 @@ func (e *Engine) Dashboard(window int) Dashboard {
 	}
 	all := e.det.Alerts()
 	d.RecentAlerts = all[:min(6, len(all))]
+	d.Hint = e.hintLocked()
 	return d
+}
+
+// Capture hints, reported in Dashboard.Hint.
+const (
+	// HintNoPackets: a live interface has delivered nothing for a while,
+	// usually because it is not the one carrying traffic.
+	HintNoPackets = "no-packets"
+	// HintOutboundOnly: a raw socket sees this computer's own packets but
+	// almost none coming back. Windows Firewall filters inbound packets
+	// before a raw socket receives them unless NexNetwork is allowed in.
+	HintOutboundOnly = "outbound-only"
+)
+
+// How long a live capture runs before a hint is given, so a quiet first
+// moment does not raise one.
+var (
+	hintNoPacketsAfter = 5 * time.Second
+	hintOutboundAfter  = 10 * time.Second
+)
+
+func (e *Engine) hintLocked() string {
+	if !e.live || !e.running || e.srcKind == "sim" || e.startWall.IsZero() {
+		return ""
+	}
+	age := time.Since(e.startWall)
+	switch {
+	case e.received.Load() == 0 && e.st.Packets == 0:
+		if age >= hintNoPacketsAfter {
+			return HintNoPackets
+		}
+	case e.srcKind == "raw" && age >= hintOutboundAfter && e.st.Packets >= 20 &&
+		e.st.BytesOut > 0 && e.st.BytesIn*20 < e.st.BytesOut:
+		// Normal use receives at least as much as it sends; under 5% of
+		// the outbound volume means replies are being filtered.
+		return HintOutboundOnly
+	}
+	return ""
 }
 
 func topCounters(m map[string]*stats.Counter, n int, total uint64) []Item {
