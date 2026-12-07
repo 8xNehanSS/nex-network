@@ -5,6 +5,9 @@
 *.test
 *.out
 
+# Frontend dependencies
+/frontend/node_modules/
+
 # Captures and exports produced while using the app
 /exports/
 *.pcap
