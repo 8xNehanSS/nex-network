@@ -21,10 +21,15 @@ const ctx = {
   showPackets(expr) { goto("packets"); packets.showFilter(expr); },
   openSource: openSourceDialog,
   bestLiveDevice() {
+    // The interface on the default route first: virtual adapters such as
+    // Mobile Hotspot are often listed earlier but carry nothing.
     const ok = state.devices.filter((d) => d.kind !== "sim" && d.available);
-    return ok.find((d) => d.kind === "npcap" && (d.addrs || []).length) || ok.find((d) => d.kind === "raw") || ok[0] || null;
+    return ok.find((d) => d.primary) || ok.find((d) => d.kind === "npcap" && (d.addrs || []).length) || ok.find((d) => d.kind === "raw") || ok[0] || null;
   },
   startLive,
+  async restartElevated() {
+    try { await api.RestartElevated(); } catch (e) { errorToast(e); }
+  },
   async startDevice(id, opts = {}) {
     const o = { promiscuous: true, bpf: "", simAttacks: true, ...opts };
     try {
@@ -168,9 +173,7 @@ async function init() {
   if (!state.env.elevated && !state.env.npcap && localStorage.getItem("nex.banner") !== "dismissed") $("#banner").hidden = false;
   if (isWeb) $("#elevate-btn").hidden = true;
   $("#banner-close").addEventListener("click", () => { $("#banner").hidden = true; localStorage.setItem("nex.banner", "dismissed"); });
-  $("#elevate-btn").addEventListener("click", async () => {
-    try { await api.RestartElevated(); } catch (e) { errorToast(e); }
-  });
+  $("#elevate-btn").addEventListener("click", ctx.restartElevated);
 
   // Clicking a desktop notification opens its alert.
   if (window.runtime && window.runtime.EventsOn) {

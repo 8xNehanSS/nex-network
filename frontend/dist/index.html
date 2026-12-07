@@ -65,6 +65,11 @@
       </div>
 
       <div id="overview" class="overview" hidden>
+        <section id="capture-hint" class="panel notice span-12" role="status" hidden>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5l7 12.5H1z" fill="currentColor"/><path d="M8 6v4M8 11.6v.1" stroke="#141c27" stroke-width="1.6" stroke-linecap="round"/></svg>
+          <div class="text"><b id="hint-title"></b><p id="hint-body"></p></div>
+          <div class="actions" id="hint-actions"></div>
+        </section>
         <section class="panel trace span-12" aria-label="Throughput">
           <div class="trace-top">
             <div>
@@ -251,6 +256,7 @@
     </div>
     <footer>
       <span class="info" id="src-info"></span>
+      <button type="button" class="btn" id="src-elevate" hidden>Restart as administrator</button>
       <button class="btn" value="cancel" formnovalidate>Cancel</button>
       <button type="button" class="btn primary" id="src-start">Start capture</button>
     </footer>

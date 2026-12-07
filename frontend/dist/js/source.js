@@ -24,6 +24,7 @@ export function initSource(c) {
   const dlg = $("#source-dialog");
   $("#source-btn").addEventListener("click", open);
   $("#src-start").addEventListener("click", start);
+  $("#src-elevate").addEventListener("click", () => ctx.restartElevated());
   $("#open-file-btn").addEventListener("click", async () => {
     if (isWeb || !ctx.state.env.dialogs) {
       $("#file-path-row").hidden = false;
@@ -73,6 +74,9 @@ function render() {
   $("#npcap-opts").hidden = !dev || dev.kind !== "npcap";
   $("#sim-opts").hidden = !dev || dev.kind !== "sim";
   $("#src-start").disabled = !dev || !dev.available;
+  // Raw-socket interfaces need elevation; offer it here too, since the
+  // banner that also offers it can be dismissed.
+  $("#src-elevate").hidden = isWeb || env.elevated || env.npcap || !devices.some((d) => d.kind === "raw");
   $("#file-path-row").hidden = true;
 }
 
@@ -85,7 +89,7 @@ function devEl(d) {
   const addrs = d.kind === "npcap" ? (d.addrs || []).join(", ") : "";
   return el("label", { class: `dev${d.id === chosen ? " sel" : ""}${d.available ? "" : " na"}`, for: id },
     radio,
-    el("span", { class: "name" }, d.name),
+    el("span", { class: "name" }, d.name, d.primary ? el("span", { class: "tag", title: "This computer reaches the internet through this interface" }, "Internet connection") : null),
     d.description || addrs ? el("span", { class: "desc" }, [d.description, addrs].filter(Boolean).join(", ")) : null,
     d.note ? el("span", { class: "note" }, d.available ? null : warn(), d.note) : null);
 }

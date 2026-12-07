@@ -5,7 +5,23 @@ import { TraceChart, barList, columnChart, sparkline } from "./charts.js";
 
 const history = { flows: [], hosts: [], alerts: [] };
 const HIST = 40;
-let trace, ctx, lastSizesKey = "", tableOpen = false, lastData;
+let trace, ctx, lastSizesKey = "", tableOpen = false, lastData, lastHintKey = "";
+
+const openURL = (u) => (window.runtime && window.runtime.BrowserOpenURL ? window.runtime.BrowserOpenURL(u) : window.open(u, "_blank", "noopener"));
+
+// What to say when a live capture shows less than expected (Dashboard.hint).
+const HINTS = {
+  "no-packets": (d) => ({
+    title: `No packets yet on ${d.source}`,
+    body: "This interface may not be the one carrying your traffic, for example when a VPN or a second network adapter is active. Choose another interface, or check that this one is connected.",
+    actions: [["Choose another interface", () => ctx.openSource()]],
+  }),
+  "outbound-only": () => ({
+    title: "Only outgoing traffic is visible",
+    body: "Windows Firewall filters incoming packets before a raw socket receives them, so replies are missing. Install Npcap to capture both directions, or allow NexNetwork through Windows Firewall (Windows Security, Firewall & network protection, Allow an app through firewall).",
+    actions: [["Get Npcap", () => openURL("https://npcap.com/#download")]],
+  }),
+};
 
 export function initOverview(c) {
   ctx = c;
@@ -49,6 +65,7 @@ export function renderOverview(d) {
   $("#welcome").hidden = !empty;
   $("#overview").hidden = empty;
   if (empty) return;
+  renderHint(d);
 
   // the readout
   const total = d.bpsIn + d.bpsOut + d.bpsLocal;
@@ -107,6 +124,20 @@ export function renderOverview(d) {
   }), "No ports seen yet");
 
   renderSizes(d);
+}
+
+function renderHint(d) {
+  const make = HINTS[d.hint];
+  const key = make ? `${d.hint}|${d.source}` : "";
+  if (key === lastHintKey) return; // keep focus on its buttons between refreshes
+  lastHintKey = key;
+  $("#capture-hint").hidden = !make;
+  if (!make) return;
+  const h = make(d);
+  $("#hint-title").textContent = h.title;
+  $("#hint-body").textContent = h.body;
+  $("#hint-actions").replaceChildren(...h.actions.map(([label, fn], i) =>
+    el("button", { type: "button", class: `btn small${i ? " ghost" : ""}`, onclick: fn }, label)));
 }
 
 function renderSizes(d) {
