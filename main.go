@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"log"
 	"os"
+	"testing/fstest"
 	"time"
 
 	"github.com/wailsapp/wails/v2"
@@ -33,7 +34,7 @@ func main() {
 	start := flag.String(flagStart, "", `start capturing when the window opens: "live" picks the best network interface`)
 	flag.Parse()
 
-	dist, err := fs.Sub(assets, "frontend/dist")
+	dist, err := interfaceFS(assets)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -93,6 +94,29 @@ func main() {
 		os.Exit(1)
 	}
 }
+
+// interfaceFS returns the built interface from frontend/dist. A fresh clone
+// holds only a placeholder there until the frontend is built, so a binary
+// compiled without it serves a page that says how to build it.
+func interfaceFS(root fs.FS) (fs.FS, error) {
+	dist, err := fs.Sub(root, "frontend/dist")
+	if err != nil {
+		return nil, err
+	}
+	if _, err := fs.Stat(dist, "index.html"); err != nil {
+		return fstest.MapFS{"index.html": {Data: []byte(notBuiltPage)}}, nil
+	}
+	return dist, nil
+}
+
+const notBuiltPage = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>NexNetwork</title></head>
+<body style="margin:0;height:100vh;display:grid;place-items:center;background:#0e151f;color:#e6edf5;font:14px/1.5 'Segoe UI',system-ui,sans-serif">
+<main style="max-width:460px;padding:24px">
+<h1 style="font-size:18px;font-weight:600;margin:0 0 8px">The interface has not been built</h1>
+<p style="margin:0;color:#8b9bb0">This copy of NexNetwork was compiled without its interface. Build it with <code>.\build.ps1</code>, or run <code>npm ci</code> and <code>npm run build</code> in the <code>frontend</code> folder before <code>go build</code>.</p>
+</main></body></html>
+`
 
 // wailsDialogs shows native file dialogs through the Wails runtime.
 type wailsDialogs struct{ a *App }

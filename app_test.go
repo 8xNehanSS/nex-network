@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -201,6 +202,25 @@ func TestRulesPersist(t *testing.T) {
 	must(t, call(t, b, &st, "GetRules"))
 	if st.Config.Values["portscan.ports"] != 30 || !st.Config.Disabled["dga"] || st.Entries != 2 {
 		t.Errorf("reloaded %v disabled %v entries %d", st.Config.Values["portscan.ports"], st.Config.Disabled, st.Entries)
+	}
+}
+
+func TestInterfaceFallback(t *testing.T) {
+	built := fstest.MapFS{
+		"frontend/dist/.gitkeep":   {},
+		"frontend/dist/index.html": {Data: []byte("<html>built</html>")},
+	}
+	dist, err := interfaceFS(built)
+	must(t, err)
+	if b, _ := fs.ReadFile(dist, "index.html"); string(b) != "<html>built</html>" {
+		t.Errorf("built interface: got %q", b)
+	}
+
+	dist, err = interfaceFS(fstest.MapFS{"frontend/dist/.gitkeep": {}})
+	must(t, err)
+	b, err := fs.ReadFile(dist, "index.html")
+	if err != nil || !strings.Contains(string(b), "has not been built") || !strings.Contains(string(b), "</head>") {
+		t.Errorf("placeholder only: got %q, %v", b, err)
 	}
 }
 
