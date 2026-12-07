@@ -21,6 +21,9 @@ import (
 //go:embed all:frontend/dist
 var assets embed.FS
 
+//go:embed build/appicon.png
+var appIcon []byte
+
 func main() {
 	web := flag.String("web", "", "serve the interface over HTTP at this address (for example 127.0.0.1:8787) instead of opening a window")
 	flag.Parse()
@@ -39,6 +42,7 @@ func main() {
 	}
 
 	app.dialogs = wailsDialogs{app}
+	setDPIAware()
 	err = wails.Run(&options.App{
 		Title:            "NexNetwork",
 		Width:            1440,
@@ -51,6 +55,7 @@ func main() {
 			app.startup(ctx)
 			app.quit = func() { wruntime.Quit(ctx) }
 		},
+		OnDomReady: func(context.Context) { setWindowIcon(appIcon) },
 		OnShutdown: app.shutdown,
 		Bind:       []interface{}{app},
 		Windows: &windows.Options{
