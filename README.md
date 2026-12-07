@@ -16,7 +16,7 @@ A desktop network traffic analyser for Windows, written in Go. It captures packe
   - [Npcap](https://npcap.com), which gives full Ethernet frames, promiscuous mode and capture filters; or
   - Administrator rights. Without Npcap, NexNetwork falls back to Windows raw sockets, which see IPv4 only and no Ethernet headers.
 - Capture files and the demo network need neither.
-- To build: Go 1.26 or later. No C compiler is needed; the build is pure Go.
+- To build: Go 1.26 or later, and Node.js 20.19+ or 22.12+ for the interface. No C compiler is needed; the Go build is pure Go.
 
 ## Build and run
 
@@ -28,13 +28,21 @@ A desktop network traffic analyser for Windows, written in Go. It captures packe
 .\build\bin\NexNetwork.exe
 ```
 
-`build.ps1` runs `go vet` and the tests when given `-Test`, then builds `build\bin\NexNetwork.exe`. The same build without the script:
+`build.ps1` builds the interface into `frontend\dist` (running `npm ci` first when the dependencies are missing or `package-lock.json` has changed), runs `go vet` and the tests when given `-Test`, then builds `build\bin\NexNetwork.exe`. The same build without the script:
+
+```powershell
+npm ci --prefix frontend
+```
+
+```powershell
+npm run build --prefix frontend
+```
 
 ```powershell
 go build -tags desktop,production -trimpath -ldflags "-H windowsgui -s -w" -o build\bin\NexNetwork.exe .
 ```
 
-The `desktop,production` tags are required by Wails.
+The `desktop,production` tags are required by Wails. `go build` embeds whatever is in `frontend\dist`. That folder is build output and is not tracked, so a binary built without the interface shows a page saying how to build it. `go vet` and `go test` do not need the interface built.
 
 ## Using it
 
@@ -138,6 +146,20 @@ Run the interface in a browser instead of a window:
 
 Browser mode listens on loopback only and requires a per-run token on every API call. File dialogs and notifications are not available there: capture files are opened by path, and exports go to the default folder.
 
+The interface is React and TypeScript in `frontend/src`, styled with Tailwind and built by Vite. To work on it with hot reload, keep the browser-mode server above running and start Vite's dev server in another terminal:
+
+```powershell
+npm run dev --prefix frontend
+```
+
+Then open the address Vite prints. It proxies API calls to `127.0.0.1:8787` and takes that run's token from the page there, so reload the page after restarting the server. Set `NEX_BACKEND` to use another address. `npm run typecheck --prefix frontend` checks the types without building.
+
+`frontend/src/api/backend.gen.ts` holds the TypeScript types of the bound methods and their results. It is generated from the Go types by `tools/tsgen`, and `go test` fails when it is out of date. Regenerate it after changing the API:
+
+```powershell
+go test -run TestFrontendTypes -update-ts .
+```
+
 Run the tests:
 
 ```powershell
@@ -165,7 +187,10 @@ go run ./tools/genicon build/appicon.png
 | `main.go`, `app.go` | Wails shell and the API bound to the frontend |
 | `notify.go` | Paced desktop notifications |
 | `web.go` | Browser mode |
-| `frontend/dist` | The interface: HTML, CSS and ES modules, no build step |
+| `frontend/src` | The interface: React and TypeScript components, styled with Tailwind |
+| `frontend/dist` | The built interface that `go build` embeds (not tracked) |
+| `tools/tsgen` | Generates the interface's TypeScript types from the Go API |
+| `tools/genicon` | Draws the application icon |
 | `internal/capture` | Npcap, raw sockets, pcap/pcapng files and the simulator |
 | `internal/decode` | Packet decoding, protocol identification and dissection |
 | `internal/flow` | Connection tracking |
