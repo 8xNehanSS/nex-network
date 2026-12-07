@@ -1,0 +1,167 @@
+# NexNetwork
+
+A desktop network traffic analyser for Windows, written in Go. It captures packets, identifies the protocols inside them, follows every connection, flags suspicious behaviour as it happens and shows live statistics.
+
+- **Live statistics.** A throughput trace split into inbound, outbound and local traffic, plus packet and data counters, active connections, top talkers, applications, domains, destination ports and packet sizes.
+- **Protocol identification.** Ethernet, VLAN, ARP, IPv4, IPv6, TCP, UDP, ICMP and IGMP are decoded. Payload signatures are checked before port numbers, so SSH on port 443 is still recognised as SSH. Application parsers cover DNS, TLS (SNI, ALPN, version, JA3), HTTP, QUIC, SSH, FTP, SMTP, POP3, IMAP, Telnet, SNMP, DHCP, NTP, STUN, WireGuard, TFTP, SMB, RDP and BitTorrent. Passwords seen in cleartext protocols are masked before they reach the UI.
+- **Connection tracking.** Flows are tracked in both directions. Each one records client and server, TCP state, byte and packet counts, TLS details, the host name, and the owning Windows process where it can be found.
+- **Threat detection.** 19 behavioural rules, mapped to MITRE ATT&CK, with tunable thresholds and a blocklist of IPs, networks and domains. Repeated hits merge into a single alert, so a spoofed flood produces one finding instead of thousands.
+- **Packet inspection.** A filterable packet list with a decoded layer tree and a hex dump. Pointing at a layer highlights its bytes.
+- **Exports.** Packets as pcap, connections as CSV, alerts as JSON.
+
+## Requirements
+
+- Windows 10 or 11, with the Microsoft Edge WebView2 runtime (already present on Windows 11).
+- To capture live traffic, either:
+  - [Npcap](https://npcap.com), which gives full Ethernet frames, promiscuous mode and capture filters; or
+  - Administrator rights. Without Npcap, NexNetwork falls back to Windows raw sockets, which see IPv4 only and no Ethernet headers.
+- Capture files and the demo network need neither.
+- To build: Go 1.26 or later. No C compiler is needed; the build is pure Go.
+
+## Build and run
+
+```powershell
+.\build.ps1 -Test
+```
+
+```powershell
+.\build\bin\NexNetwork.exe
+```
+
+`build.ps1` runs `go vet` and the tests when given `-Test`, then builds `build\bin\NexNetwork.exe`. The same build without the script:
+
+```powershell
+go build -tags desktop,production -trimpath -ldflags "-H windowsgui -s -w" -o build\bin\NexNetwork.exe .
+```
+
+The `desktop,production` tags are required by Wails.
+
+## Using it
+
+Pick a source from the button at the top right:
+
+| Source | What you get |
+|---|---|
+| Npcap interface | Full frames on that adapter, optionally promiscuous, with an optional BPF capture filter such as `not port 3389` |
+| Raw socket interface | IPv4 traffic to and from this computer. Needs Administrator; the banner offers to restart elevated |
+| Capture file | Replays a `.pcap` or `.pcapng` file, as fast as possible or at its original pace |
+| Demo network | A simulated home network with everyday traffic and a rotating set of attacks, useful for trying the detections |
+
+The five views:
+
+- **Overview**: the live trace (1, 2, 5 or 10 minutes) with a table view, stat tiles and ranked lists. Hovering a chart shows exact values.
+- **Packets**: the packet list, its display filter, decoded layers and bytes. *Show this conversation* filters to the selected packet's connection.
+- **Connections**: every tracked flow, sortable and searchable. Select one for details and its packets.
+- **Alerts**: alerts by severity, with evidence, MITRE technique and recommended next steps.
+- **Rules**: switch rules on or off, tune thresholds, edit the blocklist, and turn on Windows notifications for high and critical alerts.
+
+Keyboard: `Ctrl+1` to `Ctrl+5` switch views. `Ctrl+F` focuses the filter or search box. Arrow keys move through the packet and connection lists.
+
+### Display filters
+
+```text
+tcp and port 443
+dns or (udp and not port 53)
+host 192.168.1.10 && !arp
+ip.addr == 10.0.0.0/8 and frame.len > 1000
+src 192.168.1.23 and dport 22 and syn
+tls.sni contains google
+cred or malformed
+"Client Hello"
+```
+
+| Term | Meaning |
+|---|---|
+| `and` `or` `not`, `&&` `\|\|` `!`, parentheses | Boolean logic. Two terms side by side mean *and* |
+| `host`, `src`, `dst`, `ip.addr`, `ip.src`, `ip.dst` | An address, a CIDR network or a host name |
+| `port`, `sport`, `dport`, `tcp.port`, `udp.port` | A port, a range such as `8000-8100`, or a service name such as `https` |
+| `len`, `frame.len`, `ttl`, `ip.proto`, `vlan` | Compare with `==` `!=` `<` `>` `<=` `>=` |
+| `syn` `ack` `fin` `rst` `psh` `urg` | TCP flags |
+| `domain`, `tls.sni`, `http.host`, `dns.qry.name` | Host names; follow with `contains` or `==` |
+| `tcp`, `udp`, `icmp`, `arp`, `dns`, `tls`, `http`, `quic`, `ssh` and more | Protocols. `ssl` and `https` mean `tls` |
+| `cred`, `malformed` | Packets carrying credentials, or packets that failed to decode |
+| `contains "text"` or plain words | Free-text search over the info line, addresses and host names |
+
+### Detection rules
+
+| Rule | Severity | Fires when |
+|---|---|---|
+| Port scan | Medium | One source probes many ports on one host |
+| Host sweep | Medium | One source probes many hosts |
+| Abnormal TCP flags | Medium | NULL, FIN, XMAS or other impossible flag combinations |
+| SYN flood | High | A burst of SYNs to one service with few completed handshakes |
+| ICMP flood | Medium | A high rate of echo requests to one host |
+| Oversized ICMP payload | Low | Pings carrying large payloads, a sign of tunnelling |
+| Brute-force login | High | Many connections to SSH, RDP, FTP, SMB or a database from one source |
+| Cleartext credentials | High | A password or SNMP community crossed the network unencrypted |
+| Insecure protocol | Low | Telnet, FTP, TFTP or rlogin in use |
+| Suspicious port | Medium | Connections to ports used by backdoors, IRC botnets or Tor |
+| DNS tunnelling | High | Long, high-entropy subdomains or bursts of TXT queries under one domain |
+| Domain generation | Medium | Many NXDOMAIN answers for distinct names |
+| Periodic beaconing | Medium | New connections to one destination at a very regular interval |
+| Large outbound transfer | Medium | A host sends far more to an external host than it receives |
+| ARP spoofing | High | An IP address moves to a new MAC, or one MAC claims several IPs |
+| Blocklisted host | High | Traffic with an address, network or domain on your blocklist |
+| Protocol on unexpected port | Medium | For example SSH on 443, or non-DNS data on port 53 |
+| Deprecated TLS | Low | SSL 3.0, TLS 1.0 or TLS 1.1 |
+| Inbound connection from internet | Low | A local service accepted a connection from the internet |
+
+ARP spoofing needs Ethernet headers, so it works with Npcap and capture files but not with raw sockets.
+
+### Settings and files
+
+- Rule settings, the blocklist and the notification choice are saved in `%APPDATA%\NexNetwork\settings.json`.
+- Exports are offered in `Documents\NexNetwork` by default.
+- Turning on notifications registers NexNetwork with Windows notifications for the current user. Nothing is registered until you turn the switch on.
+
+## Development
+
+Run the interface in a browser instead of a window:
+
+```powershell
+.\build.ps1 -Console
+```
+
+```powershell
+.\build\bin\NexNetwork.exe --web 127.0.0.1:8787
+```
+
+Browser mode listens on loopback only and requires a per-run token on every API call. File dialogs and notifications are not available there: capture files are opened by path, and exports go to the default folder.
+
+Run the tests:
+
+```powershell
+go test ./...
+```
+
+The tests replay the demo network in virtual time and check that one attack cycle triggers every rule, that six minutes of normal traffic raise nothing of medium severity or above, and that no rule floods the alert list. They also cover the decoders (including corrupted frames), display filters, pcap and pcapng round trips, process attribution, the bound API and the browser-mode guards.
+
+Regenerate the application icon:
+
+```powershell
+go run ./tools/genicon build/appicon.png
+```
+
+### Layout
+
+| Path | Contents |
+|---|---|
+| `main.go`, `app.go` | Wails shell and the API bound to the frontend |
+| `notify.go` | Paced desktop notifications |
+| `web.go` | Browser mode |
+| `frontend/dist` | The interface: HTML, CSS and ES modules, no build step |
+| `internal/capture` | Npcap, raw sockets, pcap/pcapng files and the simulator |
+| `internal/decode` | Packet decoding, protocol identification and dissection |
+| `internal/flow` | Connection tracking |
+| `internal/detect` | Detection rules and the blocklist |
+| `internal/stats` | Live statistics |
+| `internal/filter` | The display filter language |
+| `internal/procmap` | Mapping connections to Windows processes |
+| `internal/engine` | Ties it together and serves snapshots to the UI |
+
+## Limitations
+
+- Raw-socket capture sees IPv4 only, and no Ethernet layer.
+- The Npcap backend loads `wpcap.dll` at run time. It has not been tested against a live Npcap install in this repository's test suite.
+- TLS payloads are not decrypted. Identification relies on handshakes, SNI and JA3.
+- The packet list keeps the newest 100,000 packets. Statistics and alerts cover the whole capture.
