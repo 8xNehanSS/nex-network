@@ -5,7 +5,9 @@ package capture
 import (
 	"context"
 	"errors"
+	"net"
 	"net/netip"
+	"sort"
 	"strings"
 	"time"
 
@@ -42,6 +44,10 @@ type Device struct {
 	Addrs       []string `json:"addrs"`
 	Note        string   `json:"note"`
 	Available   bool     `json:"available"`
+	// Primary marks the interface that carries this computer's internet
+	// traffic (the default route). Virtual adapters such as Mobile Hotspot
+	// are often listed before it but see nothing.
+	Primary bool `json:"primary"`
 }
 
 // Options tune live capture.
@@ -64,11 +70,56 @@ const SimDeviceID = "sim"
 // ListDevices returns every capture source available on this machine.
 func ListDevices() []Device {
 	devs := platformDevices()
+	rankDevices(devs, defaultRouteAddr())
 	devs = append(devs, Device{
 		ID: SimDeviceID, Kind: "sim", Name: "Simulated network (demo)", Available: true,
 		Description: "Synthetic home network with browsing, streaming and injected attacks",
 	})
 	return devs
+}
+
+// defaultRouteAddr returns the local IPv4 address this computer uses to
+// reach the internet. Connecting a UDP socket only looks up the route;
+// nothing is sent, and 192.0.2.1 is a documentation address (RFC 5737).
+func defaultRouteAddr() netip.Addr {
+	c, err := net.Dial("udp4", "192.0.2.1:9")
+	if err != nil {
+		return netip.Addr{}
+	}
+	defer c.Close()
+	if ua, ok := c.LocalAddr().(*net.UDPAddr); ok {
+		if ip, ok := netip.AddrFromSlice(ua.IP); ok && !ip.Unmap().IsUnspecified() {
+			return ip.Unmap()
+		}
+	}
+	return netip.Addr{}
+}
+
+// rankDevices marks the devices on the default route as Primary and orders
+// the list: usable devices first, primary ones leading each group.
+func rankDevices(devs []Device, primary netip.Addr) {
+	if primary.IsValid() {
+		p := primary.String()
+		for i := range devs {
+			d := &devs[i]
+			if d.Kind == "raw" {
+				// One raw device per address: only the routed one is primary.
+				d.Primary = d.ID == "raw:"+p
+				continue
+			}
+			for _, a := range d.Addrs {
+				if a == p {
+					d.Primary = true
+				}
+			}
+		}
+	}
+	sort.SliceStable(devs, func(a, b int) bool {
+		if devs[a].Available != devs[b].Available {
+			return devs[a].Available
+		}
+		return devs[a].Primary && !devs[b].Primary
+	})
 }
 
 // Open creates a source for a device ID returned by ListDevices.

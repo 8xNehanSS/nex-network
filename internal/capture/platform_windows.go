@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
-	"sort"
 	"strings"
 
 	"golang.org/x/sys/windows"
@@ -110,9 +109,6 @@ func platformDevices() []Device {
 			devs = append(devs, d)
 		}
 	}
-	sort.SliceStable(devs, func(a, b int) bool {
-		return devs[a].Available && !devs[b].Available
-	})
 	return devs
 }
 
