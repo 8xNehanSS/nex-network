@@ -28,16 +28,32 @@ func serveWeb(app *App, dist fs.FS, addr string) error {
 	if ip := net.ParseIP(host); host != "localhost" && (ip == nil || !ip.IsLoopback()) {
 		return fmt.Errorf("web mode only listens on loopback addresses, not %q", host)
 	}
-	tok := make([]byte, 16)
-	if _, err := rand.Read(tok); err != nil {
-		return err
-	}
-	token := hex.EncodeToString(tok)
-	app.startup(context.Background())
-
-	index, err := fs.ReadFile(dist, "index.html")
+	h, _, err := newWebHandler(app, dist)
 	if err != nil {
 		return err
+	}
+	app.startup(context.Background())
+
+	ln, err := net.Listen("tcp", addr)
+	if err != nil {
+		return err
+	}
+	log.Printf("NexNetwork interface at http://%s/", ln.Addr())
+	srv := &http.Server{Handler: h, ReadHeaderTimeout: 10 * time.Second}
+	return srv.Serve(ln)
+}
+
+// newWebHandler serves the interface and the /api/<Method> bridge. It
+// returns the per-run token the page must send with every API call.
+func newWebHandler(app *App, dist fs.FS) (http.Handler, string, error) {
+	tok := make([]byte, 16)
+	if _, err := rand.Read(tok); err != nil {
+		return nil, "", err
+	}
+	token := hex.EncodeToString(tok)
+	index, err := fs.ReadFile(dist, "index.html")
+	if err != nil {
+		return nil, "", err
 	}
 	cfg, _ := json.Marshal(map[string]string{"token": token})
 	page := strings.Replace(string(index), "</head>", "<script>window.__NEX_WEB__="+string(cfg)+"</script>\n</head>", 1)
@@ -72,14 +88,7 @@ func serveWeb(app *App, dist fs.FS, addr string) error {
 		}
 		json.NewEncoder(w).Encode(map[string]any{"result": result})
 	})
-
-	ln, err := net.Listen("tcp", addr)
-	if err != nil {
-		return err
-	}
-	log.Printf("NexNetwork interface at http://%s/", ln.Addr())
-	srv := &http.Server{Handler: loopbackOnly(mux), ReadHeaderTimeout: 10 * time.Second}
-	return srv.Serve(ln)
+	return loopbackOnly(mux), token, nil
 }
 
 // loopbackOnly rejects requests whose Host header is not a loopback name,
