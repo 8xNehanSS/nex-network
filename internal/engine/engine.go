@@ -516,6 +516,24 @@ func (e *Engine) Blocklist() string {
 	return e.det.Blocklist.Raw
 }
 
+// SetAlertHook calls fn for every newly raised alert (not for repeats of
+// an existing one). fn runs with the engine lock held and must not block.
+func (e *Engine) SetAlertHook(fn func(detect.Alert)) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if fn == nil {
+		e.det.OnAlert = nil
+		return
+	}
+	e.det.OnAlert = func(a *detect.Alert, isNew bool) {
+		if isNew {
+			c := *a
+			c.Evidence = nil // the hook gets a snapshot that shares no state
+			fn(c)
+		}
+	}
+}
+
 // AckAlert acknowledges one alert (0 = all).
 func (e *Engine) AckAlert(id uint64) {
 	e.mu.Lock()
