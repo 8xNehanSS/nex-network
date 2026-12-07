@@ -24,6 +24,7 @@ const ctx = {
     const ok = state.devices.filter((d) => d.kind !== "sim" && d.available);
     return ok.find((d) => d.kind === "npcap" && (d.addrs || []).length) || ok.find((d) => d.kind === "raw") || ok[0] || null;
   },
+  startLive,
   async startDevice(id, opts = {}) {
     const o = { promiscuous: true, bpf: "", simAttacks: true, ...opts };
     try {
@@ -51,6 +52,14 @@ const ctx = {
     }
   },
 };
+
+// Capture live on the best interface, or let the user choose when none can.
+function startLive() {
+  const dev = ctx.bestLiveDevice();
+  if (dev) return ctx.startDevice(dev.id, { promiscuous: true });
+  openSourceDialog();
+  return Promise.resolve(false);
+}
 
 // ---------- navigation ----------
 
@@ -167,6 +176,11 @@ async function init() {
   if (window.runtime && window.runtime.EventsOn) {
     window.runtime.EventsOn("open-alert", (id) => goto("alerts", { alert: Number(id) }));
   }
+
+  // Restarted as administrator to capture live: carry on where the user was.
+  try {
+    if ((await api.TakeAutoStart()) === "live") startLive();
+  } catch (e) { /* older backend: nothing to resume */ }
 
   loop(refresh, 1000, () => true);
   loop(packets.poll, 500, () => state.view === "packets");

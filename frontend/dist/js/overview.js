@@ -29,11 +29,7 @@ export function initOverview(c) {
 
   $("#start-sim").addEventListener("click", () => ctx.startDevice("sim", { simAttacks: true }));
   $("#start-file").addEventListener("click", () => ctx.openFile());
-  $("#start-live").addEventListener("click", () => {
-    const dev = ctx.bestLiveDevice();
-    if (dev) ctx.startDevice(dev.id, { promiscuous: true });
-    else ctx.openSource();
-  });
+  $("#start-live").addEventListener("click", () => ctx.startLive());
 }
 
 export function updateWelcome(env, devices) {

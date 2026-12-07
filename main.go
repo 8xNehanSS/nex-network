@@ -10,12 +10,15 @@ import (
 	"io/fs"
 	"log"
 	"os"
+	"time"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
 	"github.com/wailsapp/wails/v2/pkg/options/windows"
 	wruntime "github.com/wailsapp/wails/v2/pkg/runtime"
+
+	"nexnetwork/internal/capture"
 )
 
 //go:embed all:frontend/dist
@@ -26,6 +29,8 @@ var appIcon []byte
 
 func main() {
 	web := flag.String("web", "", "serve the interface over HTTP at this address (for example 127.0.0.1:8787) instead of opening a window")
+	after := flag.Int(flagAfter, 0, "wait for this process to exit before opening the window (used when restarting as Administrator)")
+	start := flag.String(flagStart, "", `start capturing when the window opens: "live" picks the best network interface`)
 	flag.Parse()
 
 	dist, err := fs.Sub(assets, "frontend/dist")
@@ -33,6 +38,7 @@ func main() {
 		log.Fatal(err)
 	}
 	app := NewApp()
+	app.setAutoStart(*start)
 
 	if *web != "" {
 		if err := serveWeb(app, dist, *web); err != nil {
@@ -40,6 +46,10 @@ func main() {
 		}
 		return
 	}
+
+	// Restarted as Administrator: let the previous window close first so the
+	// two never show at once.
+	waitForExit(*after, 10*time.Second)
 
 	app.dialogs = wailsDialogs{app}
 	app.notifier = wailsNotifier{app}
@@ -60,7 +70,8 @@ func main() {
 		OnShutdown: app.shutdown,
 		Bind:       []interface{}{app},
 		Windows: &windows.Options{
-			Theme: windows.Dark,
+			WebviewUserDataPath: webviewDataPath(app.cfgDir, capture.IsElevated()),
+			Theme:               windows.Dark,
 			CustomTheme: &windows.ThemeSettings{
 				DarkModeTitleBar:           windows.RGB(14, 21, 31),
 				DarkModeTitleBarInactive:   windows.RGB(14, 21, 31),

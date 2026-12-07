@@ -41,6 +41,7 @@ type App struct {
 	exportDir   string
 	notifyOn    bool // the user's choice, persisted
 	notifyReady bool // registered with the notification system
+	autoStart   string
 }
 
 // Dialogs abstracts native file dialogs so the app also runs headless.
@@ -110,6 +111,24 @@ func (a *App) GetEnvironment() Environment {
 		env.HostAddrs = append(env.HostAddrs, ad.String())
 	}
 	return env
+}
+
+// setAutoStart records what to start once the interface is ready ("live"),
+// as asked for on the command line.
+func (a *App) setAutoStart(what string) {
+	a.mu.Lock()
+	a.autoStart = what
+	a.mu.Unlock()
+}
+
+// TakeAutoStart returns the start request once, so reloading the page does
+// not start another capture.
+func (a *App) TakeAutoStart() string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	s := a.autoStart
+	a.autoStart = ""
+	return s
 }
 
 // ListDevices returns the selectable capture sources.
@@ -370,9 +389,11 @@ func writeFile(path string, fn func(w io.Writer) error) error {
 
 // ---- Privileges ----
 
-// RestartElevated relaunches the app as Administrator and closes this instance.
+// RestartElevated relaunches the app as Administrator and closes this
+// instance. The new window opens once this one has gone and starts a live
+// capture straight away, since that is what elevation is for.
 func (a *App) RestartElevated() error {
-	if err := relaunchElevated(); err != nil {
+	if err := relaunchElevated(relaunchArgs(os.Args[1:], os.Getpid(), "live")); err != nil {
 		return err
 	}
 	if a.quit != nil {
