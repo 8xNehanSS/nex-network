@@ -20,8 +20,10 @@ import (
 	"nexnetwork/internal/filter"
 )
 
-// Version is the application version shown in the UI.
-const Version = "1.0.0"
+// Version is the application version shown in the UI. build.ps1 sets it
+// from the git tag (go build -ldflags "-X main.Version=1.2.0"); a plain
+// go build leaves "dev".
+var Version = "dev"
 
 // App is bound to the frontend. Every exported method is callable from
 // JavaScript as window.go.main.App.<Method>.
