@@ -1,5 +1,7 @@
 # NexNetwork
 
+[![CI](https://github.com/8xNehanSS/nex-network/actions/workflows/ci.yml/badge.svg)](https://github.com/8xNehanSS/nex-network/actions/workflows/ci.yml)
+
 A desktop network traffic analyser for Windows, written in Go. It captures packets, identifies the protocols inside them, follows every connection, flags suspicious behaviour as it happens and shows live statistics.
 
 - **Live statistics.** A throughput trace split into inbound, outbound and local traffic, plus packet and data counters, active connections, top talkers, applications, domains, destination ports and packet sizes.
@@ -28,7 +30,7 @@ A desktop network traffic analyser for Windows, written in Go. It captures packe
 .\build\bin\NexNetwork.exe
 ```
 
-`build.ps1` builds the interface into `frontend\dist` (running `npm ci` first when the dependencies are missing or `package-lock.json` has changed), runs `go vet` and the tests when given `-Test`, then builds `build\bin\NexNetwork.exe`. The same build without the script:
+`build.ps1` builds the interface into `frontend\dist` (running `npm ci` first when the dependencies are missing or `package-lock.json` has changed), checks gofmt and runs `go vet` and the tests when given `-Test`, then builds `build\bin\NexNetwork.exe`. The version shown in the app comes from `git describe`: the latest `v*` tag, or the commit before the first tag. `-Version 1.2.0` sets it instead, and `-Package` also writes the release files to `build\release`. The same build without the script:
 
 ```powershell
 npm ci --prefix frontend
@@ -39,7 +41,7 @@ npm run build --prefix frontend
 ```
 
 ```powershell
-go build -tags desktop,production -trimpath -ldflags "-H windowsgui -s -w" -o build\bin\NexNetwork.exe .
+go build -tags desktop,production -trimpath -ldflags "-H windowsgui -s -w -X main.Version=1.2.0" -o build\bin\NexNetwork.exe .
 ```
 
 The `desktop,production` tags are required by Wails. `go build` embeds whatever is in `frontend\dist`. That folder is build output and is not tracked, so a binary built without the interface shows a page saying how to build it. `go vet` and `go test` do not need the interface built.
@@ -178,6 +180,28 @@ Regenerate the application icon:
 
 ```powershell
 go run ./tools/genicon build/appicon.png
+```
+
+### Continuous integration and releases
+
+GitHub Actions runs `.\build.ps1 -Test` on Windows for every push to `main` and every pull request (`.github/workflows/ci.yml`), and keeps the built exe as a download on the run for 14 days. GitHub's Windows runners are elevated, so `TestRawSocketCapture` runs there too.
+
+To publish a release, tag a commit on `main` with its version and push the tag:
+
+```powershell
+git tag v1.2.0
+```
+
+```powershell
+git push origin v1.2.0
+```
+
+`.github/workflows/release.yml` then tests and builds that commit with version 1.2.0. It creates a GitHub release with notes generated from the commits and pull requests since the previous tag. The release carries `NexNetwork-1.2.0-windows-amd64.zip` (the exe and this README), the exe on its own, and `SHA256SUMS.txt`. A tag with a suffix, such as `v1.2.0-rc.1`, is published as a pre-release. The exe is not code-signed, so Windows SmartScreen warns the first time it is run.
+
+Build the same release files locally:
+
+```powershell
+.\build.ps1 -Test -Package -Version 1.2.0
 ```
 
 ### Layout
