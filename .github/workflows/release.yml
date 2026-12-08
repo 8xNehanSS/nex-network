@@ -1,0 +1,61 @@
+# Publishes a GitHub release when a version tag is pushed:
+#
+#   git tag v1.2.0
+#   git push origin v1.2.0
+#
+# The build is tested first and stamped with the tag's version. A tag with a
+# suffix, such as v1.2.0-rc.1, becomes a pre-release.
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write # create the release and upload its files
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  release:
+    name: Build and publish
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # earlier tags, for the generated release notes
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build, test and package
+        shell: powershell
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          if ($env:TAG -match '^v(\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?)$') { $version = $Matches[1] }
+          else { throw "Tag '$env:TAG' is not a version such as v1.2.0 or v1.2.0-rc.1." }
+          .\build.ps1 -Test -Package -Version $version
+
+      - name: Publish the release
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          $ghArgs = @('release', 'create', $env:TAG, '--verify-tag', '--generate-notes', '--title', "NexNetwork $env:TAG")
+          if ($env:TAG.Contains('-')) { $ghArgs += '--prerelease' }
+          $ghArgs += (Get-ChildItem build\release -File).FullName
+          gh @ghArgs
